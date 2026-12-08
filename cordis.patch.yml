@@ -1,0 +1,6 @@
+# cordis.patch.yml — DSH bundle patch layer.
+#
+# Mounts the only plugin this bundle ships. No rows are overridden, so the
+# plugin adds behaviour without replacing any core row.
+- id: codex-windows-hide
+  module: dsh-codex-windows-hide
