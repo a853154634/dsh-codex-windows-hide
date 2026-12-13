@@ -1,0 +1,120 @@
+diff --git a/client.js b/client.js
+index 3371de5..5539ed3 100644
+--- a/client.js
++++ b/client.js
+@@ -83,6 +83,8 @@ window.__ModuleLoader__.load({
+     /* 眼标位置 / 显隐的 localStorage 键（设置页写，皮肤图层读） */
+     const POS_KEY = 'fairy.zzz.dock-pos'
+     const EYE_KEY = 'fairy.zzz.eye-hidden'
++    /* 本地补丁：左下角电费坞的显隐开关，键名沿用同一套 fairy.zzz.* 前缀 */
++    const BILL_KEY = 'fairy.zzz.bill-hidden'
+     /* 欢迎页 hero 的标题与徽章没有插槽，只能改写 DOM 文本：按界面语言换成 H.D.D 字样 */
+     const HERO_COPY = {
+       zh: { headline: '空洞深潜系统', badge: 'H.D.D Ⅲ' },
+@@ -2921,6 +2923,14 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+         writeStored(EYE_KEY, next)
+         try { window.dispatchEvent(new Event('fz3:eye-pref')) } catch (e) {}
+       }
++      /* 电费坞显隐：与眼徽同一套做法——写 localStorage 再广播，皮肤图层立刻收起 / 展开。 */
++      const [billHidden, setBillHidden] = useState(() => readBool(BILL_KEY, false))
++      const toggleBill = () => {
++        const next = !billHidden
++        setBillHidden(next)
++        writeStored(BILL_KEY, next)
++        try { window.dispatchEvent(new Event('fz3:bill-pref')) } catch (e) {}
++      }
+       /* 试听问候：本时段 5 条随机语音里抽一条，把台词显示出来，方便确认新语音都在 */
+       const [previewLine, setPreviewLine] = useState('')
+       const [settingsTab, setSettingsTab] = useState('voice')
+@@ -3268,8 +3278,27 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+                 h('div', { className: 'fz3-set-desc' }, '重新播放 H.D.D 开机动画'),
+               ),
+             ),
++            /* 本地补丁：电费坞显隐。运行中的 20s 轮询与余额请求随组件一起卸载，
++               关掉之后侧栏列表区也不再预留底部空白（--fz3-bill-reserve 被清掉）。 */
++            h(
++              'div',
++              { className: 'fz3-set-line' },
++              h(
++                'div',
++                null,
++                h('div', { className: 'fz3-set-label' }, '显示电费坞'),
++                h('div', { className: 'fz3-set-desc' }, '左下角的电费余额 / 今日电费 / 倍率倒计时；关掉后不再读取余额，侧栏底部也不再留白'),
++              ),
++              h('button', {
++                type: 'button',
++                className: 'fz3-set-switch',
++                'data-on': billHidden ? '0' : '1',
++                'aria-pressed': !billHidden,
++                onClick: toggleBill,
++              }),
++            ),
+           ),
+-        h('div', { className: 'fz3-set-note' }, 'Fairy 皮肤 · 待机随机眨眼与花屏、思考态眼睑呼吸；电费余额 / 今日电费 / 倍率倒计时常驻左下角实时刷新。眼标只做状态指示：按住右键可以拖到任意位置，左键不作用。'),
++        h('div', { className: 'fz3-set-note' }, 'Fairy 皮肤 · 待机随机眨眼与花屏、思考态眼睑呼吸；电费余额 / 今日电费 / 倍率倒计时可在上方关闭。眼标只做状态指示：按住右键可以拖到任意位置，左键不作用。'),
+       )
+     }
+     function BrandMark() {
+@@ -3730,6 +3759,8 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+ 
+       /* 眼徽坐标放 localStorage；拖拽统一走「按住右键」，不再有开关 */
+       const [eyeHidden, setEyeHidden] = useState(() => readBool(EYE_KEY, false))
++      /* 本地补丁：电费坞显隐（设置 → Fairy → 外观 → 显示电费坞），默认显示，与旧行为一致。 */
++      const [billHidden, setBillHidden] = useState(() => readBool(BILL_KEY, false))
+       /* v2.1.0：眼徽只在工作区显示。DSH 是 SPA，路由不会写进 location.pathname，
+          只能观察 DOM：工作区根 .an3WzG_root 可见、且没有可见的 role="dialog" 弹窗，
+          才算真正停在工作区；插件页 / 自动化 / 设置弹窗统一算 away。
+@@ -4276,6 +4307,8 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+       /* 设置页里的开关、眼标的「双击右键复位」都通过自定义事件同步到这个图层 */
+       useEffect(() => {
+         const syncEye = () => setEyeHidden(readBool(EYE_KEY, false))
++        /* 本地补丁：电费坞开关同步（同一个 window 走自定义事件，多标签页走 storage） */
++        const syncBill = () => setBillHidden(readBool(BILL_KEY, false))
+         const onReset = () => {
+           try { localStorage.removeItem(POS_KEY) } catch {}
+           setCustomPos(null)
+@@ -4283,12 +4316,16 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+           setResetTick((n) => n + 1)
+         }
+         window.addEventListener('fz3:eye-pref', syncEye)
++        window.addEventListener('fz3:bill-pref', syncBill)
+         window.addEventListener('fz3:dock-reset', onReset)
+         window.addEventListener('storage', syncEye)
++        window.addEventListener('storage', syncBill)
+         return () => {
+           window.removeEventListener('fz3:eye-pref', syncEye)
++          window.removeEventListener('fz3:bill-pref', syncBill)
+           window.removeEventListener('fz3:dock-reset', onReset)
+           window.removeEventListener('storage', syncEye)
++          window.removeEventListener('storage', syncBill)
+         }
+       }, [])
+ 
+@@ -4381,6 +4418,8 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+       /* 到坞后空闲预取用量与余额：左下角读数第一帧就有数（与眼标显隐无关） */
+       useEffect(() => {
+         if (phase !== 'dock') return undefined
++        /* 本地补丁：电费坞被关掉时不再预取，省掉冷启动那次会话日志解压 + 余额请求。 */
++        if (billHidden) return undefined
+         let alive = true
+         const timer = setTimeout(() => {
+           if (alive) prefetchUsage()
+@@ -4394,7 +4433,7 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+           clearTimeout(timer)
+           document.removeEventListener('visibilitychange', onVis)
+         }
+-      }, [phase])
++      }, [phase, billHidden])
+ 
+       useEffect(() => {
+         let alive = true
+@@ -4829,7 +4868,8 @@ html[data-fz3-theme="light"] [class*="_shortcut_"] [class*="_key"]{color:rgba(16
+ 
+         /* ———————————————————— 左下角电费实时读数 ———————————————————— */
+         /* v1.7.5：读数独立于眼标 —— 关掉「显示眼徽」只收起眼标，这里照常显示 */
+-        phase === 'dock' ? h(BillDock) : null,
++        /* 本地补丁：设置里关掉「显示电费坞」就不再挂载，20s 轮询与余额请求一起停。 */
++        phase === 'dock' && !billHidden ? h(BillDock) : null,
+ 
+         /* v2.0.0：更新确认浮层（只在点开胶囊后渲染，不加遮罩，点 × / Esc 关闭） */
+         updateOpen && updateInfo
