@@ -1,6 +1,6 @@
 {
   "name": "dsh-codex-windows-hide",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hide console windows for codex (and other) child processes on Windows. Toggleable from DSH Settings → Plugins.",
   "type": "module",
   "main": "lib/index.js",
