@@ -1,0 +1,8 @@
+.git/
+node_modules/
+*.log
+.DS_Store
+src/
+tsconfig.json
+justfile
+Makefile
